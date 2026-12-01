@@ -4,61 +4,108 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=1080">
 <title>GoldMap Linktree Wallpaper</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,800;1,900&display=swap" rel="stylesheet">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body { width: 1080px; height: 1920px; overflow: hidden; background: #03050f; }
-  .wall { position: relative; width: 1080px; height: 1920px; overflow: hidden;
+  html, body { width: 1080px; height: 2340px; overflow: hidden; background: #030713; }
+  .wall { position: relative; width: 1080px; height: 2340px; overflow: hidden;
     background:
-      radial-gradient(900px 800px at 105% -5%, rgba(30,139,255,.38), transparent 62%),
-      radial-gradient(900px 800px at -5% 105%, rgba(255,31,45,.38), transparent 62%),
-      linear-gradient(160deg, #071230 0%, #040817 45%, #03050f 100%); }
-  svg { position: absolute; inset: 0; }
+      radial-gradient(900px 700px at 50% 22%, rgba(30,110,255,.42), transparent 70%),
+      radial-gradient(700px 500px at 50% 100%, rgba(30,139,255,.35), transparent 70%),
+      linear-gradient(180deg, #071533 0%, #050c22 40%, #030713 60%, #050b20 100%); }
+  svg.layer { position: absolute; inset: 0; }
+
+  /* big faded logo behind the hero, like the current wallpaper */
+  .logo { position: absolute; top: 110px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; opacity: .5; }
+  .logo .word { font-family: "Montserrat"; font-weight: 800; font-size: 132px; letter-spacing: 4px; line-height: 1; color: #dfe8ff;
+    display: flex; align-items: flex-end;
+    -webkit-mask-image: linear-gradient(180deg, #000 30%, transparent 100%); mask-image: linear-gradient(180deg, #000 30%, transparent 100%); }
+  .logo .lambda { display: inline-block; width: 104px; height: 112px; margin: 0 4px; flex: none; }
+  .logo .ea { margin: -14px 0 0 400px; padding: 4px 56px 8px; transform: skewX(-14deg);
+    background: linear-gradient(90deg, transparent 0, #ff1f2d 12%, #ff1f2d 88%, transparent 100%); opacity: .85; }
+  .logo .ea span { display: block; transform: skewX(4deg); font-family: "Montserrat"; font-style: italic; font-weight: 900; font-size: 84px; line-height: 1; color: #fff; }
+
+  .fade { position: absolute; left: 0; right: 0; top: 560px; height: 720px;
+    background: linear-gradient(180deg, transparent 0%, rgba(3,7,19,.55) 45%, #030713 100%); }
 </style>
 </head>
 <body>
 <div class="wall">
-<svg width="1080" height="1920" viewBox="0 0 1080 1920">
-  <defs>
-    <!-- one clean, geometric bolt shape, reused at different sizes -->
-    <path id="bolt" d="M60 0 L0 110 L44 110 L22 200 L100 70 L54 70 L80 0 Z"/>
-    <linearGradient id="fillB" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1e8bff" stop-opacity=".22"/>
-      <stop offset="1" stop-color="#1e8bff" stop-opacity="0"/>
-    </linearGradient>
-    <linearGradient id="fillR" x1="1" y1="1" x2="0" y2="0">
-      <stop offset="0" stop-color="#ff1f2d" stop-opacity=".22"/>
-      <stop offset="1" stop-color="#ff1f2d" stop-opacity="0"/>
-    </linearGradient>
-    <filter id="glow" filterUnits="userSpaceOnUse" x="-300" y="-300" width="1680" height="2520">
-      <feGaussianBlur stdDeviation="9" result="b"/>
-      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
-  </defs>
-
-  <!-- top-right: large blue bolt, cropped by the edge -->
-  <g transform="translate(700 -120) scale(4.2)">
-    <use href="#bolt" fill="url(#fillB)"/>
-    <use href="#bolt" fill="none" stroke="#3a9dff" stroke-width="1.1" stroke-linejoin="miter" filter="url(#glow)"/>
-  </g>
-  <!-- echo outline -->
-  <g transform="translate(660 -150) scale(4.2)" opacity=".25">
-    <use href="#bolt" fill="none" stroke="#3a9dff" stroke-width=".5"/>
-  </g>
-
-  <!-- bottom-left: large red bolt, cropped by the edge -->
-  <g transform="translate(-110 1180) scale(4.2)">
-    <use href="#bolt" fill="url(#fillR)"/>
-    <use href="#bolt" fill="none" stroke="#ff2d3a" stroke-width="1.1" stroke-linejoin="miter" filter="url(#glow)"/>
-  </g>
-  <g transform="translate(-70 1210) scale(4.2)" opacity=".25">
-    <use href="#bolt" fill="none" stroke="#ff2d3a" stroke-width=".5"/>
-  </g>
-
-  <!-- small accent bolts, solid -->
-  <g transform="translate(90 250) scale(.7)" filter="url(#glow)"><use href="#bolt" fill="#ff1f2d"/></g>
-  <g transform="translate(930 1580) scale(.7)" filter="url(#glow)"><use href="#bolt" fill="#1e8bff"/></g>
-
-</svg>
+  <div class="logo">
+    <div class="word">GOLDM<span class="lambda"><svg viewBox="0 0 48 50" width="104" height="112"><path d="M4 50 24 4 44 50" fill="none" stroke="#ff1f2d" stroke-width="7"/></svg></span>P</div>
+    <div class="ea"><span>EA</span></div>
+  </div>
+  <svg class="layer" id="fx" width="1080" height="2340" viewBox="0 0 1080 2340"></svg>
+  <div class="fade"></div>
+  <svg class="layer" id="waves" width="1080" height="2340" viewBox="0 0 1080 2340"></svg>
 </div>
+<script>
+let seed = 7;
+const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+const defs = `<defs>
+  <filter id="glow" filterUnits="userSpaceOnUse" x="-300" y="-300" width="1680" height="2940">
+    <feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="soft" filterUnits="userSpaceOnUse" x="-300" y="-300" width="1680" height="2940"><feGaussianBlur stdDeviation="30"/></filter>
+  <linearGradient id="boltFill" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#bfe2ff"/><stop offset=".45" stop-color="#2f8fff"/><stop offset="1" stop-color="#0a3fb8"/></linearGradient>
+  <path id="bolt" d="M60 0 L0 110 L44 110 L22 200 L100 70 L54 70 L80 0 Z"/>
+</defs>`;
+
+// ---------- hero ----------
+let hero = "";
+// candlesticks rising on both sides (gold + blue, like the current wallpaper)
+function candles(x0, base, n, step) {
+  let h = 60;
+  for (let i = 0; i < n; i++) {
+    h += step + (rnd() - .4) * 40;
+    const gold = rnd() > .3, c = gold ? "#f5b82e" : "#2f8fff", x = x0 + i * 30, y = base - h, bh = 36 + rnd() * 40;
+    hero += `<line x1="${x + 8}" x2="${x + 8}" y1="${y - 24}" y2="${y + bh + 24}" stroke="${c}" stroke-width="2" opacity=".75"/>
+             <rect x="${x}" y="${y}" width="16" height="${bh}" fill="${c}" opacity=".85" filter="url(#glow)"/>`;
+  }
+}
+candles(30, 860, 9, 22);
+candles(790, 760, 9, 26);
+
+// smooth electric arcs around the centre
+function arc(cx, cy, r, a0, a1, color, w, op) {
+  const p = a => [cx + Math.cos(a) * r, cy + Math.sin(a) * r * .62];
+  const [x0, y0] = p(a0), [x1, y1] = p(a1);
+  hero += `<path d="M${x0} ${y0} A${r} ${r * .62} 0 0 1 ${x1} ${y1}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" opacity="${op}" filter="url(#glow)"/>`;
+}
+arc(540, 560, 380, 2.6, 5.9, "#3a9dff", 4, .9);
+arc(540, 560, 420, 3.3, 6.6, "#9fd2ff", 2, .7);
+arc(540, 560, 330, -0.4, 2.2, "#3a9dff", 3, .7);
+arc(540, 560, 460, 0.3, 1.6, "#ff2d3a", 3, .8);
+arc(540, 560, 300, 3.9, 5.2, "#ff2d3a", 2.5, .7);
+
+// centre: big glowing bolt
+hero += `<ellipse cx="540" cy="560" rx="300" ry="220" fill="#1e6fff" opacity=".45" filter="url(#soft)"/>
+  <g transform="translate(410 330) scale(2.6)">
+    <use href="#bolt" fill="#1e8bff" opacity=".7" filter="url(#soft)"/>
+    <use href="#bolt" fill="url(#boltFill)" stroke="#e6f3ff" stroke-width="1.6" stroke-linejoin="round" filter="url(#glow)"/>
+  </g>`;
+
+// ground ridge under the hero, lit from below
+
+document.getElementById("fx").innerHTML = defs + hero;
+
+// ---------- flowing light waves at the bottom ----------
+let w = "";
+function wave(y, amp, freq, phase, color, width, op) {
+  let d = "";
+  for (let x = -40; x <= 1120; x += 20) {
+    const yy = y + Math.sin(x / 1080 * Math.PI * freq + phase) * amp + Math.sin(x / 1080 * Math.PI * freq * 2.3 + phase) * amp * .25;
+    d += (x === -40 ? "M" : "L") + x + " " + yy.toFixed(1);
+  }
+  w += `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" opacity="${op}" stroke-linecap="round" filter="url(#glow)"/>`;
+}
+for (let i = 0; i < 14; i++) {
+  const t = i / 13;
+  wave(2050 + i * 14, 70 + t * 40, 1.6, 0.8 + t * 1.2, i % 4 === 0 ? "#ffffff" : "#3a9dff", i % 4 === 0 ? 2.2 : 1.4, .35 + (1 - Math.abs(t - .5) * 2) * .5);
+}
+wave(2200, 60, 1.3, 2.4, "#ff2d3a", 2.5, .8);
+wave(2250, 50, 1.9, 0.4, "#9fd2ff", 3, .9);
+document.getElementById("waves").innerHTML = defs + `<ellipse cx="540" cy="2200" rx="700" ry="160" fill="#1e6fff" opacity=".35" filter="url(#soft)"/>` + w;
+</script>
 </body>
 </html>

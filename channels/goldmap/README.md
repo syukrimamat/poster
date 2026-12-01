@@ -12,7 +12,7 @@ Saiz output: **1080×1350 (4:5 feed)**, PNG.
 | `render.js` | Export PNG ke `exports/` |
 | `assets/` | Letak gambar background sendiri (panther, gold bar, dll.) |
 | `exports/` | Hasil PNG |
-| `linktree-wallpaper.html` | Wallpaper Linktree 1080×1920 (clean, petir geometrik, tiada logo/haiwan). Hasil: `exports/goldmap-linktree-wallpaper.png` |
+| `linktree-wallpaper.html` | Wallpaper Linktree 1080×2340: hero atas (logo pudar + petir + candlestick), tengah gelap untuk link, gelombang cahaya bawah. Tiada haiwan.. Hasil: `exports/goldmap-linktree-wallpaper.png` |
 
 ## Cara buat poster baru
 
