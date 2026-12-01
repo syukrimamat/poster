@@ -12,7 +12,7 @@ Saiz output: **1080×1350 (4:5 feed)**, PNG.
 | `render.js` | Export PNG ke `exports/` |
 | `assets/` | Letak gambar background sendiri (panther, gold bar, dll.) |
 | `exports/` | Hasil PNG |
-| `linktree-wallpaper.html` | Wallpaper Linktree 1080×2160: navy rata, jalur cahaya elektrik atas & bawah, candlestick emas, grid samar. Tiada haiwan/logo. Hasil: `exports/goldmap-linktree-wallpaper.png` |
+| `tools/remove_panther.py` | Wallpaper Linktree: buang panther daripada `assets/linktree-source.webp`, isi semula background (kabus, grid, candlestick). Hasil: `exports/goldmap-linktree-wallpaper.png` (1080×1919) |
 
 ## Cara buat poster baru
 
