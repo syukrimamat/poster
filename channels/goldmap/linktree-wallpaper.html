@@ -4,130 +4,61 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=1080">
 <title>GoldMap Linktree Wallpaper</title>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,800;1,900&display=swap" rel="stylesheet">
 <style>
-  :root { --red: #ff1f2d; --blue: #1e8bff; --ink: #03050f; }
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--ink); }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: #03050f; }
   .wall { position: relative; width: 1080px; height: 1920px; overflow: hidden;
     background:
-      radial-gradient(700px 600px at 100% 0%, rgba(30,139,255,.45), transparent 65%),
-      radial-gradient(700px 700px at 0% 18%, rgba(255,31,45,.32), transparent 65%),
-      radial-gradient(800px 700px at 0% 85%, rgba(30,139,255,.38), transparent 65%),
-      radial-gradient(800px 700px at 100% 100%, rgba(255,31,45,.5), transparent 65%),
-      linear-gradient(180deg, #060c22 0%, #03050f 50%, #060a1c 100%); }
-  svg.fx { position: absolute; inset: 0; }
-  /* calm column in the middle so Linktree buttons stay readable */
-  .calm { position: absolute; inset: 0;
-    background: radial-gradient(420px 900px at 50% 52%, rgba(3,5,15,.82), rgba(3,5,15,.45) 60%, transparent 100%); }
-  .grid { position: absolute; inset: 0; opacity: .12;
-    background-image: linear-gradient(rgba(120,170,255,.6) 1px, transparent 1px), linear-gradient(90deg, rgba(120,170,255,.6) 1px, transparent 1px);
-    background-size: 60px 60px;
-    mask-image: linear-gradient(180deg, transparent 0%, #000 30%, #000 70%, transparent 100%); }
-  .rocks { position: absolute; left: 0; right: 0; bottom: 0; height: 330px;
-    background: linear-gradient(175deg, #0b0f1c 0%, #04060c 100%);
-    clip-path: polygon(0 40%, 9% 28%, 18% 42%, 30% 22%, 42% 38%, 55% 24%, 66% 40%, 78% 20%, 90% 34%, 100% 22%, 100% 100%, 0 100%); }
-  .rocks::after { content: ""; position: absolute; inset: 0;
-    background: radial-gradient(260px 80px at 22% 30%, rgba(255,31,45,.55), transparent 70%),
-                radial-gradient(260px 80px at 78% 22%, rgba(30,139,255,.5), transparent 70%); }
-  .logo { position: absolute; left: 0; right: 0; bottom: 120px; display: flex; flex-direction: column; align-items: center; }
-  .logo .word { font-family: "Montserrat"; font-weight: 800; font-size: 76px; letter-spacing: 3px; color: #fff; line-height: 1;
-    text-shadow: 0 3px 0 #8a93a8, 0 0 30px rgba(255,255,255,.2); display: flex; align-items: flex-end; }
-  .logo .lambda { display: inline-block; width: 62px; height: 66px; margin: 0 3px; }
-  .logo .ea { margin: -8px 0 0 230px; padding: 2px 38px 6px; transform: skewX(-14deg);
-    background: linear-gradient(90deg, transparent 0, var(--red) 12%, var(--red) 88%, transparent 100%); }
-  .logo .ea span { display: block; transform: skewX(4deg); font-family: "Montserrat"; font-style: italic; font-weight: 900; font-size: 52px; line-height: 1; color: #fff; }
+      radial-gradient(900px 800px at 105% -5%, rgba(30,139,255,.38), transparent 62%),
+      radial-gradient(900px 800px at -5% 105%, rgba(255,31,45,.38), transparent 62%),
+      linear-gradient(160deg, #071230 0%, #040817 45%, #03050f 100%); }
+  svg { position: absolute; inset: 0; }
 </style>
 </head>
 <body>
 <div class="wall">
-  <div class="grid"></div>
-  <svg class="fx" id="fx" width="1080" height="1920" viewBox="0 0 1080 1920"></svg>
-  <div class="calm"></div>
-  <div class="rocks"></div>
-  <div class="logo">
-    <div class="word">GOLDM<span class="lambda"><svg viewBox="0 0 48 50" width="62" height="66"><path d="M4 50 24 4 44 50" fill="none" stroke="#ff1f2d" stroke-width="8"/></svg></span>P</div>
-    <div class="ea"><span>EA</span></div>
-  </div>
+<svg width="1080" height="1920" viewBox="0 0 1080 1920">
+  <defs>
+    <!-- one clean, geometric bolt shape, reused at different sizes -->
+    <path id="bolt" d="M60 0 L0 110 L44 110 L22 200 L100 70 L54 70 L80 0 Z"/>
+    <linearGradient id="fillB" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1e8bff" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#1e8bff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="fillR" x1="1" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#ff1f2d" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#ff1f2d" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" filterUnits="userSpaceOnUse" x="-300" y="-300" width="1680" height="2520">
+      <feGaussianBlur stdDeviation="9" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- top-right: large blue bolt, cropped by the edge -->
+  <g transform="translate(700 -120) scale(4.2)">
+    <use href="#bolt" fill="url(#fillB)"/>
+    <use href="#bolt" fill="none" stroke="#3a9dff" stroke-width="1.1" stroke-linejoin="miter" filter="url(#glow)"/>
+  </g>
+  <!-- echo outline -->
+  <g transform="translate(660 -150) scale(4.2)" opacity=".25">
+    <use href="#bolt" fill="none" stroke="#3a9dff" stroke-width=".5"/>
+  </g>
+
+  <!-- bottom-left: large red bolt, cropped by the edge -->
+  <g transform="translate(-110 1180) scale(4.2)">
+    <use href="#bolt" fill="url(#fillR)"/>
+    <use href="#bolt" fill="none" stroke="#ff2d3a" stroke-width="1.1" stroke-linejoin="miter" filter="url(#glow)"/>
+  </g>
+  <g transform="translate(-70 1210) scale(4.2)" opacity=".25">
+    <use href="#bolt" fill="none" stroke="#ff2d3a" stroke-width=".5"/>
+  </g>
+
+  <!-- small accent bolts, solid -->
+  <g transform="translate(90 250) scale(.7)" filter="url(#glow)"><use href="#bolt" fill="#ff1f2d"/></g>
+  <g transform="translate(930 1580) scale(.7)" filter="url(#glow)"><use href="#bolt" fill="#1e8bff"/></g>
+
+</svg>
 </div>
-<script>
-// seeded random so the wallpaper renders the same every time
-let seed = 20261201;
-const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
-const fx = document.getElementById("fx");
-let defs = `<defs>
-  <filter id="glowR" filterUnits="userSpaceOnUse" x="-200" y="-200" width="1480" height="2320"><feGaussianBlur stdDeviation="10" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-  <filter id="glowB" filterUnits="userSpaceOnUse" x="-200" y="-200" width="1480" height="2320"><feGaussianBlur stdDeviation="10" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-  <filter id="soft" filterUnits="userSpaceOnUse" x="-200" y="-200" width="1480" height="2320"><feGaussianBlur stdDeviation="28"/></filter>
-</defs>`;
-let out = "";
-
-// midpoint-displacement lightning
-function bolt(x1, y1, x2, y2, disp, detail) {
-  if (disp < detail) return [[x1, y1], [x2, y2]];
-  const mx = (x1 + x2) / 2 + (rnd() - .5) * disp, my = (y1 + y2) / 2 + (rnd() - .5) * disp * .4;
-  const a = bolt(x1, y1, mx, my, disp / 2, detail), b = bolt(mx, my, x2, y2, disp / 2, detail);
-  return a.concat(b.slice(1));
-}
-const d = pts => "M" + pts.map(p => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L");
-
-function strike(x1, y1, x2, y2, color, width, branches) {
-  const pts = bolt(x1, y1, x2, y2, Math.hypot(x2 - x1, y2 - y1) * .35, 6);
-  const f = color === "r" ? "glowR" : "glowB";
-  const c = color === "r" ? "#ff1f2d" : "#1e8bff";
-  const core = color === "r" ? "#ffd6d9" : "#dff0ff";
-  // halo
-  out += `<path d="${d(pts)}" stroke="${c}" stroke-width="${width * 8}" fill="none" opacity=".35" filter="url(#soft)"/>`;
-  out += `<path d="${d(pts)}" stroke="${c}" stroke-width="${width * 2.2}" fill="none" stroke-linejoin="round" filter="url(#${f})"/>`;
-  out += `<path d="${d(pts)}" stroke="${core}" stroke-width="${width * .8}" fill="none" stroke-linejoin="round"/>`;
-  for (let i = 0; i < branches; i++) {
-    const p = pts[Math.floor(pts.length * (.15 + rnd() * .6))];
-    const ang = Math.atan2(y2 - y1, x2 - x1) + (rnd() < .5 ? -1 : 1) * (.4 + rnd() * .7);
-    const len = 120 + rnd() * 260;
-    const bp = bolt(p[0], p[1], p[0] + Math.cos(ang) * len, p[1] + Math.sin(ang) * len, len * .35, 5);
-    out += `<path d="${d(bp)}" stroke="${c}" stroke-width="${width * 1.2}" fill="none" opacity=".8" filter="url(#${f})"/>`;
-    out += `<path d="${d(bp)}" stroke="${core}" stroke-width="${width * .45}" fill="none" opacity=".9"/>`;
-  }
-}
-
-// diagonal light streaks
-const streaks = [["r", -100, 380, 700, -28], ["b", 500, 170, 700, -30], ["b", -60, 1260, 600, -22], ["r", 560, 1500, 640, -26], ["r", 700, 900, 420, -34], ["b", -80, 760, 380, -18]];
-streaks.forEach(([c, x, y, w, a]) => {
-  const col = c === "r" ? "#ff1f2d" : "#1e8bff";
-  out += `<g transform="translate(${x} ${y}) rotate(${a})"><rect width="${w}" height="3" rx="2" fill="${col}" filter="url(#${c === "r" ? "glowR" : "glowB"})" opacity=".85"/></g>`;
-});
-
-// candlesticks along the sides
-function candles(x0, yBase, n, dir) {
-  let h = 100;
-  for (let i = 0; i < n; i++) {
-    h += (rnd() - .3) * 70 * dir;
-    const up = rnd() > .35, c = up ? "#1e8bff" : "#ff1f2d", x = x0 + i * 26, y = yBase - h;
-    out += `<g opacity=".5"><line x1="${x + 7}" x2="${x + 7}" y1="${y - 30}" y2="${y + 80}" stroke="${c}" stroke-width="2"/>
-            <rect x="${x}" y="${y}" width="14" height="${40 + rnd() * 30}" fill="${c}" filter="url(#${up ? "glowB" : "glowR"})"/></g>`;
-  }
-}
-candles(760, 760, 12, 1);
-candles(30, 1500, 9, 1);
-
-// thunder: main strikes on the edges, keeping the centre clear
-strike(140, -40, 60, 820, "r", 5, 4);
-strike(980, -60, 1050, 700, "b", 5, 4);
-strike(1120, 520, 820, 1150, "r", 3.5, 3);
-strike(-40, 900, 230, 1420, "b", 3.5, 3);
-strike(1000, 1150, 900, 1660, "b", 4, 3);
-strike(80, 1350, 30, 1700, "r", 3, 2);
-strike(420, -40, 300, 260, "b", 2.5, 2);
-strike(700, -40, 820, 300, "r", 2.5, 2);
-
-// small sparks
-for (let i = 0; i < 70; i++) {
-  const x = rnd() * 1080, y = rnd() * 1920;
-  if (x > 260 && x < 820 && y > 350 && y < 1500) continue;
-  out += `<circle cx="${x}" cy="${y}" r="${1 + rnd() * 2.5}" fill="${rnd() > .5 ? "#ff6b74" : "#7cc0ff"}" opacity="${.4 + rnd() * .5}"/>`;
-}
-
-fx.innerHTML = defs + out;
-</script>
 </body>
 </html>
