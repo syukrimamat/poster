@@ -1,0 +1,164 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>WHY — Power Surge</title>
+<style>
+  @font-face{font-family:"Anton";src:url(../assets/anton.ttf) format("truetype");font-display:block}
+  :root{--pink:#ff2d95;--gold:#ffc85a;--bg:#050206}
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:1080px;height:1080px;background:var(--bg);overflow:hidden}
+  .poster{position:relative;width:1080px;height:1080px;overflow:hidden;background:var(--bg)}
+  canvas{position:absolute;inset:0;width:1080px;height:1080px}
+
+  /* WHY */
+  .why{position:absolute;left:0;right:0;top:40px;height:400px;
+    font-family:"Anton",sans-serif;font-size:410px;line-height:400px;text-align:center;letter-spacing:10px}
+  .why div{position:absolute;inset:0}
+  .echo{color:transparent;-webkit-text-stroke:2px currentColor}
+  .e1{color:rgba(255,45,149,.6);transform:translate(18px,18px)}
+  .e2{color:rgba(255,200,90,.35);transform:translateY(-44px) scale(1.08)}
+  .e3{color:rgba(255,45,149,.18);transform:translateY(-66px) scale(1.12)}
+  .split-p{color:var(--pink);transform:translate(-11px,3px);mix-blend-mode:screen;filter:drop-shadow(0 0 26px rgba(255,45,149,.9))}
+  .split-g{color:var(--gold);transform:translate(11px,-3px);mix-blend-mode:screen;filter:drop-shadow(0 0 26px rgba(255,200,90,.8))}
+  .core{color:transparent;background:linear-gradient(180deg,#fff 0%,#fff 45%,#ffe9f4 60%,#ffd99a 100%);
+    -webkit-background-clip:text;background-clip:text}
+  /* glitch slices */
+  .g1{clip-path:inset(38% 0 57% 0);transform:translateX(-26px)}
+  .g2{clip-path:inset(71% 0 26% 0);transform:translateX(20px)}
+  .g1,.g2{color:#fff;text-shadow:-6px 0 var(--pink),6px 0 var(--gold)}
+
+  /* logos */
+  .logo{position:absolute;top:0}
+  .fira{left:50px;top:735px;width:340px;filter:drop-shadow(0 0 14px rgba(255,45,149,.95)) drop-shadow(0 0 50px rgba(255,45,149,.55))}
+  .roll{left:725px;top:790px;width:310px;filter:drop-shadow(0 0 10px rgba(255,200,90,.85)) drop-shadow(0 0 40px rgba(255,200,90,.45))}
+
+  .scan{position:absolute;inset:0;pointer-events:none;
+    background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px);mix-blend-mode:multiply}
+  .vig{position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(120% 100% at 50% 50%,transparent 55%,rgba(0,0,0,.75) 100%)}
+</style>
+</head>
+<body>
+<div class="poster">
+  <canvas id="bg" width="2160" height="2160"></canvas>
+
+  <div class="why">
+    <div class="echo e1">WHY</div>
+    <div class="split-p">WHY</div>
+    <div class="split-g">WHY</div>
+    <div class="core">WHY</div>
+  </div>
+
+  <canvas id="fx" width="2160" height="2160"></canvas>
+
+  <img class="logo fira" src="../assets/fira.png" alt="Fira">
+  <img class="logo roll" src="../assets/rollers.png" alt="The Rollers">
+
+  <div class="scan"></div>
+  <div class="vig"></div>
+</div>
+
+<script>
+let seed = 7331;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const PINK = '#ff2d95', GOLD = '#ffc85a';
+
+/* ---------- background: energy fields + grain ---------- */
+(() => {
+  const c = document.getElementById('bg'), x = c.getContext('2d'); x.scale(2,2);
+  const g1 = x.createRadialGradient(150,830,0,150,830,620);
+  g1.addColorStop(0,'rgba(255,45,149,.30)'); g1.addColorStop(1,'rgba(255,45,149,0)');
+  x.fillStyle=g1; x.fillRect(0,0,1080,1080);
+  const g2 = x.createRadialGradient(930,830,0,930,830,560);
+  g2.addColorStop(0,'rgba(255,190,80,.18)'); g2.addColorStop(1,'rgba(255,190,80,0)');
+  x.fillStyle=g2; x.fillRect(0,0,1080,1080);
+  const g3 = x.createRadialGradient(560,250,0,560,250,600);
+  g3.addColorStop(0,'rgba(140,20,110,.40)'); g3.addColorStop(1,'rgba(140,20,110,0)');
+  x.fillStyle=g3; x.fillRect(0,0,1080,1080);
+  // speed lines radiating from chevron tip
+  x.globalCompositeOperation='lighter';
+  for(let i=0;i<70;i++){
+    const a = rnd()*Math.PI*2, r0 = 120+rnd()*120, r1 = r0+150+rnd()*500;
+    const cx=625, cy=805;
+    x.strokeStyle = Math.cos(a) < 0 ? 'rgba(255,45,149,.10)' : 'rgba(255,200,90,.09)';
+    x.lineWidth = .6+rnd()*1.6;
+    x.beginPath(); x.moveTo(cx+Math.cos(a)*r0, cy+Math.sin(a)*r0); x.lineTo(cx+Math.cos(a)*r1, cy+Math.sin(a)*r1); x.stroke();
+  }
+  // grain
+  x.globalCompositeOperation='source-over';
+  const img = x.getImageData(0,0,2160,2160), d = img.data;
+  for(let i=0;i<d.length;i+=4){ const n=(rnd()-.5)*22; d[i]+=n; d[i+1]+=n; d[i+2]+=n; }
+  x.putImageData(img,0,0);
+})();
+
+/* ---------- foreground: electric chevron ---------- */
+(() => {
+  const c = document.getElementById('fx'), x = c.getContext('2d'); x.scale(2,2);
+  x.globalCompositeOperation='lighter';
+
+  function bolt(x1,y1,x2,y2,disp){
+    if(disp < 3) return [[x1,y1],[x2,y2]];
+    const mx=(x1+x2)/2+(rnd()-.5)*disp, my=(y1+y2)/2+(rnd()-.5)*disp;
+    return bolt(x1,y1,mx,my,disp/2).concat(bolt(mx,my,x2,y2,disp/2).slice(1));
+  }
+  function stroke(pts,color,w,alpha=1){
+    for(const [lw,a,bl,col] of [[w*8,.08,40,color],[w*3.2,.28,18,color],[w*1.5,.9,6,color],[w*.55,1,0,'#fff']]){
+      x.save(); x.globalAlpha=a*alpha; x.lineWidth=lw; x.lineJoin='round'; x.lineCap='round';
+      x.strokeStyle=col; x.shadowColor=color; x.shadowBlur=bl;
+      x.beginPath(); x.moveTo(...pts[0]); for(const p of pts.slice(1)) x.lineTo(...p); x.stroke(); x.restore();
+    }
+  }
+  function strike(x1,y1,x2,y2,color,w,disp,branches,alpha=1){
+    const pts=bolt(x1,y1,x2,y2,disp); stroke(pts,color,w,alpha);
+    for(let i=0;i<branches;i++){
+      const p=pts[Math.floor(rnd()*(pts.length-1))];
+      const ang=Math.atan2(y2-y1,x2-x1)+(rnd()-.5)*2, len=30+rnd()*110;
+      stroke(bolt(p[0],p[1],p[0]+Math.cos(ang)*len,p[1]+Math.sin(ang)*len,disp/2.5),color,w*.4,alpha*.8);
+    }
+  }
+
+  // chevron geometry
+  const A=[440,590], T=[625,805], B=[440,1020];
+
+  // neon tube body
+  const grad = x.createLinearGradient(A[0],A[1],B[0],B[1]);
+  grad.addColorStop(0,PINK); grad.addColorStop(.5,'#ff9ad0'); grad.addColorStop(1,GOLD);
+  for(const [lw,a,bl] of [[70,.10,60],[42,.25,40],[26,.9,22]]){
+    x.save(); x.globalAlpha=a; x.lineWidth=lw; x.lineJoin='miter'; x.lineCap='round';
+    x.strokeStyle=grad; x.shadowColor='#ff5aa8'; x.shadowBlur=bl;
+    x.beginPath(); x.moveTo(...A); x.lineTo(...T); x.lineTo(...B); x.stroke(); x.restore();
+  }
+  x.save(); x.lineWidth=8; x.lineJoin='miter'; x.lineCap='round'; x.strokeStyle='rgba(255,255,255,.95)';
+  x.beginPath(); x.moveTo(...A); x.lineTo(...T); x.lineTo(...B); x.stroke(); x.restore();
+
+  // lightning crawling along the arms
+  for(let k=0;k<3;k++){
+    strike(A[0],A[1],T[0],T[1],PINK,1.3,46,3);
+    strike(T[0],T[1],B[0],B[1],GOLD,1.3,46,3);
+  }
+  // arms extend into big strikes off the frame
+  strike(A[0],A[1], -20,520, PINK,2.2,170,5);
+  strike(B[0],B[1], 250,1110, GOLD,2.0,180,4);
+  // discharge from the tip toward the right (into The Rollers)
+  strike(T[0],T[1], 1100,560, GOLD,1.8,170,5,.9);
+  strike(T[0],T[1], 1100,1070, PINK,1.5,150,4,.8);
+  // crackle under WHY
+
+  // tip flare
+  const f = x.createRadialGradient(T[0],T[1],0,T[0],T[1],120);
+  f.addColorStop(0,'rgba(255,255,255,.95)'); f.addColorStop(.15,'rgba(255,170,210,.6)'); f.addColorStop(1,'rgba(255,45,149,0)');
+  x.fillStyle=f; x.beginPath(); x.arc(T[0],T[1],120,0,Math.PI*2); x.fill();
+
+  // sparks
+  for(let i=0;i<220;i++){
+    const a=rnd()*Math.PI*2, r=Math.pow(rnd(),1.6)*520;
+    const px=T[0]+Math.cos(a)*r, py=T[1]+Math.sin(a)*r*.8;
+    const col = px < T[0] ? PINK : GOLD;
+    x.save(); x.globalAlpha=.3+rnd()*.7; x.fillStyle=col; x.shadowColor=col; x.shadowBlur=10;
+    x.beginPath(); x.arc(px,py,.4+rnd()*2.2,0,Math.PI*2); x.fill(); x.restore();
+  }
+})();
+</script>
+</body>
+</html>
