@@ -22,3 +22,7 @@ Skill ini memerlukan MCP server `feima-design` untuk alat reka bentuknya, contoh
 ```bash
 claude mcp add feima-design -- npx -y @feimacode/open-design-agent-kit-mcp
 ```
+
+## Channel
+
+- [`channels/goldmap/`](channels/goldmap/): template poster ads GoldMap EA (XAUUSD, MT5)
