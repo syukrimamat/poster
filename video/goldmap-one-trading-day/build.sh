@@ -25,5 +25,6 @@ wait
 ffmpeg -v error -y -f concat -safe 0 -i $B/chunks/list.txt -c copy $B/video_only.mp4
 ffmpeg -v error -y -i $B/video_only.mp4 -i $B/soundtrack.wav \
   -filter_complex "[1:a]loudnorm=I=-14:TP=-1.0:LRA=11[a]" -map 0:v -map "[a]" \
-  -c:v copy -c:a aac -b:a 320k -ar 48000 -movflags +faststart -shortest GOLDMAP_EA_ONE_TRADING_DAY.mp4
+  -c:v copy -c:a aac -b:a 320k -ar 48000 -movflags +faststart -shortest $B/master.mp4
+ffmpeg -v error -y -i $B/master.mp4 -c:v libx264 -preset slow -crf 19 -maxrate 16M -bufsize 32M -profile:v high -level 4.2 -pix_fmt yuv420p -c:a copy -movflags +faststart GOLDMAP_EA_ONE_TRADING_DAY.mp4
 echo done
