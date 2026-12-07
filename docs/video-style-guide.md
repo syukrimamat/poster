@@ -38,6 +38,9 @@ Peraturan tempo: hook ~2.2 s, babak tengah ~3–3.6 s, CTA ~3.2 s.
 - Margin sisi kad: ~160 px (kad sempit) hingga ~30 px (jadual lebar).
 
 ## 4. Warna
+
+Logo: `assets/brand/goldmap-ea-logo.png` — navy `#061C56`, merah `#DC3635`.
+
 | Token | Hex | Guna |
 |---|---|---|
 | Latar | `#FFFFFF` + grid halus `#F5F5F5` (petak ~72 px) + glow biru sangat pudar `#F5F7FD` di tengah | Semua babak |
