@@ -123,7 +123,7 @@ def riser(dur, f0=200, f1=4000):
         out[i:i + blk] = seg
     tone = sine(110 * 2 ** (3 * (t / dur) ** 2)) * 0.25
     amp = (t / dur) ** 2.2
-    return (out * 1.2 + tone) * amp
+    return (out * 1.2 + tone) * amp * 0.6
 
 
 def whoosh(dur=0.7, rev=False):
@@ -135,14 +135,14 @@ def whoosh(dur=0.7, rev=False):
     zi = None
     for i in range(0, n, blk):
         p = i / n
-        fc = 300 + 3500 * np.sin(np.pi * p)
+        fc = 250 + 1500 * np.sin(np.pi * p)
         sos = signal.butter(2, [fc * 0.6, fc * 1.6], 'band', fs=SR, output='sos')
         if zi is None:
             zi = signal.sosfilt_zi(sos) * 0
         seg, zi = signal.sosfilt(sos, noise[i:i + blk], zi=zi)
         out[i:i + blk] = seg
     amp = np.sin(np.pi * t / dur) ** 2
-    x = out * amp * 1.5
+    x = lp(out * amp, 2500) * 0.35   # kept deliberately subtle
     return x[::-1] if rev else x
 
 
@@ -229,7 +229,7 @@ def crackle(dur=1.2, density=220):
     x[idx] = rng.standard_normal(len(idx)) * (1 - idx / n)
     x = hp(x, 1500)
     k = np.exp(-np.arange(int(0.003 * SR)) / (0.0006 * SR))
-    return np.convolve(x, k)[:n] * 2.5
+    return np.convolve(x, k)[:n] * 1.5
 
 
 def drone(dur):
@@ -275,7 +275,7 @@ def mplace(x, t0, gain=1.0, pan=0.0):
 
 # Atmosphere bed (whole video, ducked in the silence)
 d = drone(DUR)
-mplace(d, 0, 0.22)
+mplace(d, 0, 0.3)
 
 # --- Scene 1: hook
 place(whoosh(1.2, rev=True), 0.0, 0.25)
@@ -409,8 +409,9 @@ music_R *= g
 dl = int(0.012 * SR)
 music_R = np.concatenate([np.zeros(dl), music_R[:-dl]]) * 0.9 + music_R * 0.1
 
-mixL = L + music_L
-mixR = R + music_R
+MUSIC_GAIN = 2.0   # music sits clearly above the sound design
+mixL = L * 0.85 + music_L * MUSIC_GAIN
+mixR = R * 0.85 + music_R * MUSIC_GAIN
 fade = automation([(0, 1), (DUR - 0.8, 1), (DUR, 0)])
 mixL *= fade
 mixR *= fade

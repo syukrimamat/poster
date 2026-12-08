@@ -397,34 +397,104 @@ def lightning(dst, t, t0, seed, p0, p1, k=1.0, dur=0.32):
 
 
 # ------------------------------------------------------------------ panther (eyes motif)
-def make_eye(w=150, h=58, ss=4):
-    """Almond-shaped glowing feline eye with a vertical slit pupil, RGB premult + alpha."""
+def _smooth(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def make_eye(side=1, w=184, h=84, ss=4, seed=1):
+    """Photographic-style big-cat eye, built procedurally.
+    side=+1: inner corner (tear duct) on the left of the sprite; -1 mirrors the shape.
+    Catchlights are not mirrored, so both eyes read as lit by the same light.
+    Returns straight RGB, alpha, emissive (for bloom)."""
+    r_ = np.random.default_rng(seed)
     W2, H2 = w * ss, h * ss
-    pad = 70 * ss
-    xs = np.linspace(-1, 1, 200)
-    top = [(int(pad + (x + 1) / 2 * W2), int(pad + H2 / 2 - (H2 / 2) * (1 - x ** 2) ** 0.75 * (1.0 if x > -0.2 else 0.85))) for x in xs]
-    bot = [(int(pad + (x + 1) / 2 * W2), int(pad + H2 / 2 + (H2 / 2) * 0.8 * (1 - x ** 2) ** 0.9)) for x in xs[::-1]]
-    m = np.zeros((H2 + 2 * pad, W2 + 2 * pad), np.float32)
-    cv2.fillPoly(m, [np.array(top + bot, np.int32)], 1.0, cv2.LINE_AA)
-    hh, ww = m.shape
-    yy, xx = np.mgrid[0:hh, 0:ww].astype(np.float32)
-    cx, cy = pad + W2 / 2, pad + H2 / 2
-    d = np.sqrt(((xx - cx) / (W2 / 2)) ** 2 + ((yy - cy) / (H2 / 2)) ** 2)
-    iris = np.clip(1 - d, 0, 1)
-    col = (hexc('7A0A0E')[None, None] * (1 - iris[..., None]) + hexc('FF3B30')[None, None] * iris[..., None]
-           + hexc('FFD2B0')[None, None] * (iris[..., None] ** 4) * 0.9)
-    # slit pupil
-    pup = np.clip(1 - (((xx - cx) / (W2 * 0.055)) ** 2 + ((yy - cy) / (H2 * 0.62)) ** 2), 0, 1) ** 0.4
-    col *= (1 - pup[..., None] * 0.92)
-    rgb = col * m[..., None]
-    glow = cv2.GaussianBlur(m, (0, 0), 22 * ss)[..., None] * RED * 2.2 + cv2.GaussianBlur(m, (0, 0), 6 * ss)[..., None] * hexc('FF5A4F') * 0.8
-    rgb = cv2.resize(rgb, (ww // ss, hh // ss), interpolation=cv2.INTER_AREA)
-    glow = cv2.resize(glow, (ww // ss, hh // ss), interpolation=cv2.INTER_AREA)
-    a = cv2.resize(m, (ww // ss, hh // ss), interpolation=cv2.INTER_AREA)
-    return rgb, a, glow
+    pad = 40 * ss
+    cw, ch = W2 + 2 * pad, H2 + 2 * pad
+    cy = pad + H2 * 0.5
+    xs = np.linspace(-1, 1, 600)
+    xe = xs * side                                   # shape coordinate: inner corner at xe=-1
+    dip = 0.24 * H2 * ((1 - xe) / 2) ** 3            # tear duct dips down/in
+    lift = -0.07 * H2 * ((1 + xe) / 2) ** 2          # outer corner lifts
+    top = cy - (H2 / 2) * 0.88 * (1 - xe ** 2) ** 0.6 * (1 + 0.14 * xe) + dip + lift
+    bot = cy + (H2 / 2) * 0.60 * (1 - xe ** 2) ** 0.85 + dip * 0.55 + lift
+    px = pad + (xs + 1) / 2 * W2
+    poly = np.array(list(zip(px, top)) + list(zip(px[::-1], bot[::-1])), np.int32)
+    m = np.zeros((ch, cw), np.float32)
+    cv2.fillPoly(m, [poly], 1.0, cv2.LINE_AA)
+    m = cv2.GaussianBlur(m, (0, 0), 0.8 * ss)
+    yy, xx = np.mgrid[0:ch, 0:cw].astype(np.float32)
+    # iris fills the opening (big cats show almost no sclera)
+    icx, icy = pad + W2 * (0.5 + 0.03 * side), cy + 0.05 * H2
+    R = 0.40 * W2
+    dx, dy = xx - icx, yy - icy
+    r = np.sqrt(dx ** 2 + dy ** 2) / R
+    th = np.arctan2(dy, dx)
+    # iris fibres: noise in polar space, smeared along the radius
+    NA, NR = 1440, 160
+    pol = r_.random((NR, NA)).astype(np.float32)
+    pol = cv2.GaussianBlur(pol, (0, 0), sigmaX=1.2, sigmaY=9, borderType=cv2.BORDER_WRAP if False else cv2.BORDER_REFLECT)
+    pol = (pol - pol.mean()) / (pol.std() + 1e-6)
+    crypt = cv2.GaussianBlur(r_.random((NR, NA)).astype(np.float32), (0, 0), 6)
+    crypt = (crypt - crypt.mean()) / (crypt.std() + 1e-6)
+    mx = ((th + np.pi) / (2 * np.pi) * (NA - 1)).astype(np.float32)
+    my = (np.clip(r, 0, 1) * (NR - 1)).astype(np.float32)
+    fib = cv2.remap(pol, mx, my, cv2.INTER_LINEAR)
+    cr = cv2.remap(crypt, mx, my, cv2.INTER_LINEAR)
+    # dilated, slightly tall round pupil (panthers have round pupils)
+    rp_shape = np.sqrt((dx / 0.92) ** 2 + (dy / 1.08) ** 2) / R
+    rp = 0.33
+    tt = np.clip((r - rp) / (1 - rp), 0, 1)
+    stops = [0.0, 0.07, 0.24, 0.60, 0.86, 1.0]
+    cols = [hexc('FFB060'), hexc('FF5A2C'), hexc('EE2A2C'), hexc('C0121C'), hexc('5E070E'), hexc('200304')]
+    col = np.zeros((ch, cw, 3), np.float32)
+    for c in range(3):
+        col[..., c] = np.interp(tt, stops, [k[c] for k in cols])
+    bright = 1 + 0.22 * fib + 0.12 * cr
+    collar = np.exp(-((tt - 0.16 - 0.025 * cr) / 0.035) ** 2) * 0.35   # jagged collarette ring
+    col *= (bright + collar)[..., None]
+    limbal = _smooth(0.82, 1.02, r)                     # dark limbal ring
+    col *= (1 - 0.75 * limbal)[..., None]
+    col[r > 1.02] = hexc('1C0405')
+    pm = _smooth(rp + 0.015, rp - 0.02, rp_shape)
+    col *= (1 - 0.97 * pm)[..., None]
+    col += pm[..., None] * hexc('2A0306') * 0.6           # faint tapetum glow in the pupil
+    emiss = col.copy()
+    # upper-lid occlusion shadow and lower-lid shade
+    top_line = np.interp(xx[0], px, top)[None, :]
+    bot_line = np.interp(xx[0], px, bot)[None, :]
+    d_top = np.maximum(yy - top_line, 0)
+    d_bot = np.maximum(bot_line - yy, 0)
+    shade = (1 - 0.72 * np.exp(-d_top / (0.26 * H2))) * (1 - 0.35 * np.exp(-d_bot / (0.10 * H2)))
+    col *= shade[..., None]
+    emiss *= shade[..., None]
+    # lid rim
+    er = cv2.erode(m, np.ones((int(3 * ss), int(3 * ss)), np.uint8))
+    rim = np.clip(m - er, 0, 1)
+    col *= (1 - 0.85 * rim)[..., None]
+    # catchlights (same position in both eyes)
+    cl = np.zeros((ch, cw), np.float32)
+    lx, ly = icx - 0.20 * R, icy - 0.26 * R
+    cv2.ellipse(cl, (int(lx), int(ly)), (int(0.085 * R), int(0.062 * R)), -25, 0, 360, 1.0, -1, cv2.LINE_AA)
+    cv2.circle(cl, (int(icx + 0.22 * R), int(icy + 0.16 * R)), int(0.028 * R), 0.45, -1, cv2.LINE_AA)
+    cl = cv2.GaussianBlur(cl, (0, 0), 0.7 * ss)
+    soft = np.exp(-(((xx - (icx - 0.3 * R)) / (0.35 * R)) ** 2 + ((yy - (icy - 0.35 * R)) / (0.18 * R)) ** 2)) * 0.10
+    wet = np.exp(-(d_bot / (0.04 * H2))) * 0.10
+    col = col + (cl * 0.95 + soft + wet)[..., None] * m[..., None]
+    out = (cw // ss, ch // ss)
+    rgb = cv2.resize(col, out, interpolation=cv2.INTER_AREA)
+    a = cv2.resize(m, out, interpolation=cv2.INTER_AREA)
+    em = cv2.resize(emiss * m[..., None], out, interpolation=cv2.INTER_AREA)
+    return np.clip(rgb, 0, 1.5), a, em
 
 
-EYE_RGB, EYE_A, EYE_GLOW = make_eye()
+def make_bloom(em, pad=110):
+    e = cv2.copyMakeBorder(em, pad, pad, pad, pad, cv2.BORDER_CONSTANT, value=0)
+    lum = e.max(2)
+    b1 = cv2.GaussianBlur(lum, (0, 0), 6)
+    b2 = cv2.GaussianBlur(lum, (0, 0), 22)
+    b3 = cv2.GaussianBlur(lum, (0, 0), 55)
+    return (b1[..., None] * hexc('FF5A3A') * 1.1 + b2[..., None] * RED * 2.0 + b3[..., None] * hexc('B5121B') * 2.2), pad
 
 
 def rot_img(img, deg):
@@ -434,43 +504,115 @@ def rot_img(img, deg):
 
 
 EYES = []
-for side, deg in ((-1, -14), (1, 14)):
-    rgb, a, g = EYE_RGB, EYE_A, EYE_GLOW
-    if side == 1:
-        rgb, a, g = rgb[:, ::-1], a[:, ::-1], g[:, ::-1]
-    EYES.append((rot_img(np.ascontiguousarray(rgb), deg), rot_img(np.ascontiguousarray(a), deg), rot_img(np.ascontiguousarray(g), deg)))
+for side, deg, seed in ((-1, -7, 4), (1, 7, 9)):   # viewer-left eye has its tear duct on the right
+    rgb, a, em = make_eye(side=side, seed=seed)
+    rgb, a, em = rot_img(rgb, deg), rot_img(a, deg), rot_img(em, deg)
+    bloom, bpad = make_bloom(em)
+    EYES.append((rgb, a, bloom, bpad))
+
+
+def make_face(w=1080, h=760, sep=330, seed=5):
+    """Dark fur mass around the eyes: streaky fur flowing out from the muzzle, lit only by the eyes' red
+    bounce and a faint blue rim. Very low key so it reads as a presence in the dark."""
+    r_ = np.random.default_rng(seed)
+    cx, cy = w / 2, h * 0.42
+    noise = r_.standard_normal((h, w)).astype(np.float32)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    ang = np.arctan2(yy - (cy + 210), xx - cx)          # fur grows away from the muzzle
+    bins = 12
+    acc = np.zeros((h, w), np.float32)
+    wsum = np.zeros((h, w), np.float32)
+    for b in range(bins):
+        a0 = -np.pi + (b + 0.5) * 2 * np.pi / bins
+        k = np.zeros((15, 15), np.float32)
+        cv2.line(k, (int(7 - 6 * np.cos(a0)), int(7 - 6 * np.sin(a0))),
+                 (int(7 + 6 * np.cos(a0)), int(7 + 6 * np.sin(a0))), 1.0, 1)
+        k /= k.sum()
+        sm = cv2.filter2D(noise, -1, k)
+        d = np.angle(np.exp(1j * (ang - a0)))
+        wgt = np.exp(-(d / (np.pi / bins)) ** 2)
+        acc += sm * wgt
+        wsum += wgt
+    fur = acc / (wsum + 1e-6)
+    fur = (fur - fur.min()) / (fur.max() - fur.min())
+    fur = cv2.GaussianBlur(np.clip((fur - 0.42) * 2.0, 0, 1), (0, 0), 0.8)
+    # head mass: soft oval + brow ridges, fades out
+    head = np.exp(-(((xx - cx) / (w * 0.42)) ** 2 + ((yy - cy - 40) / (h * 0.46)) ** 2) * 1.6)
+    # lighting: red bounce under/around each eye, rim light on the brow
+    light = np.zeros((h, w), np.float32)
+    for s in (-1, 1):
+        ex = cx + s * sep / 2
+        light += np.exp(-(((xx - ex) / 150) ** 2 + ((yy - cy - 40) / 95) ** 2)) * 1.0
+        light += np.exp(-(((xx - ex) / 180) ** 2 + ((yy - cy + 60) / 45) ** 2)) * 0.55   # brow
+    light += np.exp(-(((xx - cx) / 60) ** 2 + ((yy - cy - 10) / 160) ** 2)) * 0.35      # nose bridge
+    blue = np.exp(-(((np.abs(xx - cx) - 360) / 90) ** 2 + ((yy - cy + 80) / 230) ** 2)) * 0.6
+    light *= head
+    rgb = (fur * light)[..., None] * hexc('C2262B') * 0.22 + (fur * blue * head)[..., None] * EBLUE * 0.12 \
+        + (fur * head)[..., None] * hexc('3A3F4A') * 0.035
+    return rgb.astype(np.float32), head.astype(np.float32)
+
+
+FACE_RGB, FACE_A = make_face()
 
 PANTHER = None
 if os.path.exists(PANTHER_PATH):
-    _p = cv2.imread(PANTHER_PATH, cv2.IMREAD_UNCHANGED)
-    PANTHER = _p
+    PANTHER = cv2.imread(PANTHER_PATH, cv2.IMREAD_UNCHANGED)
 
 
-def panther(dst, t, cy, open_t, alpha=1.0, scale=1.0, sep=330):
-    """The brand's panther, represented by its eyes emerging from the dark.
-    If assets/panther.png (a licensed, transparent image) exists it is composited as well."""
+def lid(a, o):
+    """Close the eye from the top: o=1 open, 0 closed (soft lid edge)."""
+    if o >= 0.999:
+        return a
+    h = a.shape[0]
+    rows = np.where(a.max(1) > 0.02)[0]
+    if not len(rows):
+        return a
+    y0, y1 = rows[0], rows[-1]
+    cut = lerp(y1, y0, o)
+    yy = np.arange(h, dtype=np.float32)
+    return a * np.clip((yy - cut) / 3.0, 0, 1)[:, None]
+
+
+def panther(dst, t, cy, open_t, alpha=1.0, scale=1.0, sep=330, blinks=()):
+    """The brand's panther in the dark: a lit fur mass and two realistic glowing eyes.
+    If assets/panther.png (a licensed, transparent image) exists it is composited instead of the fur mass."""
     if alpha <= 0.003:
         return
+    op = eo3(prog(t, open_t, open_t + 0.55))
+    for b in blinks:
+        if b <= t < b + 0.22:
+            p = (t - b) / 0.22
+            op *= abs(1 - 2 * p) ** 0.7
+    drift_x = 5 * math.sin(t * 0.6)
+    drift_y = 3 * math.sin(t * 0.43 + 1)
+    cx0 = W / 2 + drift_x
+    cy0 = cy + drift_y
     if PANTHER is not None:
         ph = PANTHER
         s = 1000 / ph.shape[1] * scale
         img = cv2.resize(ph, None, fx=s, fy=s, interpolation=cv2.INTER_AREA).astype(np.float32) / 255
-        a = img[:, :, 3] * alpha * 0.9
-        blend(dst, img[:, :, 2::-1], a, int(W / 2 - img.shape[1] / 2), int(cy - img.shape[0] * 0.42))
-    op = eo3(prog(t, open_t, open_t + 0.45))
-    if op <= 0:
+        blend(dst, img[:, :, 2::-1], img[:, :, 3] * alpha * 0.9, int(cx0 - img.shape[1] / 2), int(cy0 - img.shape[0] * 0.42))
+    else:
+        fs = scale * sep / 330
+        frgb = cv2.resize(FACE_RGB, None, fx=fs, fy=fs)
+        fa = cv2.resize(FACE_A, None, fx=fs, fy=fs)
+        fx_, fy_ = int(cx0 - frgb.shape[1] / 2), int(cy0 - frgb.shape[0] * 0.42)
+        lit = alpha * (0.35 + 0.65 * op)
+        blend(dst, np.zeros_like(frgb), fa * 0.7 * alpha, fx_, fy_)     # head occludes the smoke
+        add(dst, frgb, fx_, fy_, lit)
+    if op <= 0.01:
         return
-    pulse = 0.85 + 0.15 * math.sin(t * 2.4)
-    for i, (rgb, a, g) in enumerate(EYES):
-        sy = max(op, 0.02) * scale
-        rgb2 = cv2.resize(rgb, None, fx=scale, fy=sy)
-        a2 = cv2.resize(a, None, fx=scale, fy=sy)
-        g2 = cv2.resize(g, None, fx=scale, fy=max(sy, 0.3 * scale))
+    pulse = 0.92 + 0.08 * math.sin(t * 2.1)
+    for i, (rgb, a, bloom, bpad) in enumerate(EYES):
+        s = scale
+        rgb2 = cv2.resize(rgb, None, fx=s, fy=s)
+        a2 = lid(cv2.resize(a, None, fx=s, fy=s), op)
+        b2 = cv2.resize(bloom, None, fx=s, fy=s)
         h, w = a2.shape
-        cx = W / 2 + (i * 2 - 1) * sep / 2 * scale
-        x, y = int(cx - w / 2), int(cy - h / 2)
-        add(dst, g2, x, int(cy - g2.shape[0] / 2), alpha * pulse * op)
-        blend(dst, rgb2 / np.maximum(a2[..., None], 1e-3), a2 * alpha, x, y)
+        ex = cx0 + (i * 2 - 1) * sep / 2 * scale
+        x, y = int(ex - w / 2), int(cy0 - h / 2)
+        add(dst, b2, int(ex - b2.shape[1] / 2), int(cy0 - b2.shape[0] / 2), alpha * pulse * op)
+        blend(dst, rgb2, a2 * alpha, x, y)
 
 
 # ------------------------------------------------------------------ logo
@@ -779,7 +921,7 @@ def scene1(t):
     out = prog(t, 3.45, 4.0)
     zoom = 1 + 0.35 * eio(out)
     a_all = 1 - eo3(out)
-    panther(f, t, 560, 0.2, alpha=a_all, scale=1.0 + 0.04 * t)
+    panther(f, t, 560, 0.2, alpha=a_all, scale=1.0 + 0.04 * t, blinks=(3.05,))
     lines = [("ONE EA.", 'metal', 820), ("ONE TRADING DAY.", 'metal', 990), ("WHAT'S THE RESULT?", RED, 1160)]
     for (txt, col, y), th in zip(lines, HOOK_HITS):
         a, sc, bl = slam(t, th)
@@ -1058,7 +1200,7 @@ def scene8(t):
     fin = eo3(prog(t, S8, S8 + 0.3))
     f *= fin
     # panther eyes behind the logo plate
-    panther(f, t, 440, S8 + 0.15, alpha=0.95 * fin, scale=0.95, sep=320)
+    panther(f, t, 440, S8 + 0.15, alpha=0.95 * fin, scale=0.95, sep=320, blinks=(36.9,))
     # light plate behind logo (keeps the navy logo legible without recolouring it)
     lp = eo3(prog(t, STING - 0.15, STING + 0.45))
     plate = cv2.resize(qglow(540, 720, 760, 330), (W, H))[..., None]
