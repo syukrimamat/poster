@@ -20,6 +20,10 @@ BUILD = os.path.join(ROOT, 'build')
 LOGO_PATH = os.path.join(ROOT, '..', '..', 'assets', 'brand', 'goldmap-ea-logo.png')
 PANTHER_PATH = os.path.join(ROOT, 'assets', 'panther.png')  # optional licensed asset
 
+# LAYOUT=push (default): camera pushes in on the MT5 Profit row.
+# LAYOUT=full: the whole phone screen stays visible (status-bar clock included).
+FULL = os.environ.get('LAYOUT', 'push') == 'full'
+
 ANTON = os.path.join(FONT_DIR, 'Anton-Regular.ttf')
 BEBAS = os.path.join(FONT_DIR, 'BebasNeue-Regular.ttf')
 INTER_SB = os.path.join(FONT_DIR, 'Inter-SemiBold.otf')
@@ -685,7 +689,12 @@ HL_OUT = rrect_outline(SCR_W - 24, 64, 20, 5)
 HL_GLOW = cv2.GaussianBlur(cv2.copyMakeBorder(HL_OUT, 40, 40, 40, 40, cv2.BORDER_CONSTANT, value=0), (0, 0), 12)
 
 
-def phone_canvas(rec, idx, hl=0.0, dim=0.0):
+CLK_X, CLK_Y, CLK_W, CLK_H = BZ + 56, BZ + 34, 140, 74   # status-bar clock (world coords)
+CLK_OUT = rrect_outline(CLK_W, CLK_H, 22, 4)
+CLK_GLOW = cv2.GaussianBlur(cv2.copyMakeBorder(CLK_OUT, 40, 40, 40, 40, cv2.BORDER_CONSTANT, value=0), (0, 0), 10)
+
+
+def phone_canvas(rec, idx, hl=0.0, dim=0.0, hlc=0.0):
     """Phone RGB (premultiplied) + alpha in world coordinates with the original recording on screen.
     hl: highlight strength for the tracked MT5 Profit row."""
     scr = src_frame(rec, idx)
@@ -705,6 +714,12 @@ def phone_canvas(rec, idx, hl=0.0, dim=0.0):
             reg2 = rgb[y:y + h, x:x + w]
             reg2 *= (1 - HL_OUT[..., None] * hl)
             reg2 += HL_OUT[..., None] * RED * hl
+    if hlc > 0:
+        g = CLK_GLOW
+        rgb[CLK_Y - 40:CLK_Y - 40 + g.shape[0], CLK_X - 40:CLK_X - 40 + g.shape[1]] += g[..., None] * RED * (1.3 * hlc)
+        reg = rgb[CLK_Y:CLK_Y + CLK_H, CLK_X:CLK_X + CLK_W]
+        reg *= (1 - CLK_OUT[..., None] * hlc)
+        reg += CLK_OUT[..., None] * RED * hlc
     rgb += PH_GLARE[..., None] * PH_SCR[..., None]
     return rgb, PH_A
 
@@ -721,10 +736,10 @@ def cam_matrix(s, ax, ay, rotz=0.0, roty=0.0, f=1600.0):
     return T1 @ P @ Rz @ S @ T0
 
 
-def draw_phone(dst, rec, idx, s, ax, ay, rotz=0.0, roty=0.0, alpha=1.0, hl=0.0, blur=0.0, rim=1.0, dim=0.0):
+def draw_phone(dst, rec, idx, s, ax, ay, rotz=0.0, roty=0.0, alpha=1.0, hl=0.0, blur=0.0, rim=1.0, dim=0.0, hlc=0.0):
     if alpha <= 0.003:
-        return
-    rgb, a = phone_canvas(rec, idx, hl, dim)
+        return None
+    rgb, a = phone_canvas(rec, idx, hl, dim, hlc)
     M = cam_matrix(s, ax, ay, rotz, roty)
     prem = np.dstack([rgb * a[..., None], a])
     out = cv2.warpPerspective(prem, M, (W, H), flags=cv2.INTER_AREA if s < 0.8 else cv2.INTER_LINEAR,
@@ -744,6 +759,7 @@ def draw_phone(dst, rec, idx, s, ax, ay, rotz=0.0, roty=0.0, alpha=1.0, hl=0.0, 
         dst += edge * col * (rim * alpha)
     dst *= (1 - oa)
     dst += out[..., :3] * alpha
+    return M
 
 
 # ------------------------------------------------------------------ HUD pieces
@@ -832,7 +848,7 @@ def draw_clock(dst, mins, cy, size, alpha, col='metal', ap_col=RED, blur_v=0.0, 
 
 
 # ------------------------------------------------------------------ counter panel + graph
-PANEL_X, PANEL_Y, PANEL_W, PANEL_H = 60, 1386, 900, 200
+PANEL_X, PANEL_Y, PANEL_W, PANEL_H = (60, 1530, 900, 150) if FULL else (60, 1386, 900, 200)
 PANEL_MASK = rrect_mask(PANEL_W, PANEL_H, 34)
 PANEL_EDGE = rrect_outline(PANEL_W, PANEL_H, 34, 2)
 _ramp = np.linspace(0, 1, PANEL_W, dtype=np.float32)[None, :, None]
@@ -893,24 +909,26 @@ def draw_counter_panel(dst, t, alpha, slide=0.0):
     dst_reg += (blurred * 0.35 + hexc('0A0F1C') * 0.55) * m
     dst_reg += PANEL_EDGE[..., None] * PANEL_EDGE_COL * (0.9 * alpha)
     v = counter_value(t)
-    draw_text(dst, 'CLOSED PROFIT · CUMULATIVE', BEBAS, 26, SILVER, x=PANEL_X + 40, y=y + 22, alpha=alpha * 0.85, tracking=0.12)
+    draw_text(dst, 'CLOSED PROFIT · CUMULATIVE', BEBAS, 26, SILVER, x=PANEL_X + 40, y=y + (14 if FULL else 22), alpha=alpha * 0.85, tracking=0.12)
     # pulse on impacts
     pk = 0.0
     for (a, b) in (COUNT1, COUNT2, COUNT3):
         pk = max(pk, 1 - prog(t, b, b + 0.5)) if t >= b else pk
     sc = 1.0 + 0.06 * pk
     right = PANEL_X + 470
-    draw_number(dst, num_fmt(v), ANTON, 96, 'metal', right, y + 122, alpha=alpha, glow=GREEN, glow_k=0.25 + 0.6 * pk, scale=sc)
-    draw_text(dst, 'USC', BEBAS, 50, RED, x=right + 14, cy=y + 136, alpha=alpha, tracking=0.05)
-    draw_graph(dst, t, PANEL_X + 600, y + 26, 270, 160, alpha)
+    ny = y + (92 if FULL else 122)
+    draw_number(dst, num_fmt(v), ANTON, 88 if FULL else 96, 'metal', right, ny, alpha=alpha, glow=GREEN, glow_k=0.25 + 0.6 * pk, scale=sc)
+    draw_text(dst, 'USC', BEBAS, 50, RED, x=right + 14, cy=ny + 14, alpha=alpha, tracking=0.05)
+    draw_graph(dst, t, PANEL_X + 600, y + (16 if FULL else 26), 270, PANEL_H - 36, alpha)
 
 
 # ------------------------------------------------------------------ micro disclaimer
 def micro(dst, alpha=1.0, txt=None):
     txt = txt or 'Original MT5 screen recordings · Times shown are recording times · Trades dated 3 Dec 2026'
-    draw_text(dst, txt, INTER_M, 22, SILVER, cx=W / 2, cy=1650, alpha=0.6 * alpha)
+    y0 = 1712 if FULL else 1650
+    draw_text(dst, txt, INTER_M, 22, SILVER, cx=W / 2, cy=y0, alpha=0.6 * alpha)
     draw_text(dst, 'USC cent account (100 USC = USD 1) · Past performance does not guarantee future results.', INTER_M, 22,
-              SILVER, cx=W / 2, cy=1682, alpha=0.6 * alpha)
+              SILVER, cx=W / 2, cy=y0 + 32, alpha=0.6 * alpha)
 
 
 # ================================================================== SCENES
@@ -989,7 +1007,27 @@ def scene2(t):
     return f
 
 
+def checkpoint_header_full(f, t, t0, n, time_txt, sub, sub_red_last=False, a_all=1.0):
+    a, d = rise(t, t0, 0.4, 24)
+    label(f, f'CHECKPOINT 0{n}', 142 + d, a * a_all, col=RED, size=42)
+    draw_text(f, 'SCREEN RECORDED', INTER_SB, 18, SILVER, cx=W / 2, cy=177 + d, alpha=a * a_all * 0.7, tracking=0.2)
+    a2, sc2, bl2 = slam(t, t0 + 0.15, 0.24)
+    draw_text(f, time_txt, ANTON, 112, 'metal', cx=W / 2, cy=250, alpha=a2 * a_all, scale=sc2, blur=bl2, glow=SILVER, glow_k=0.18)
+    # sub-lines on one row
+    gap = 16
+    ws = [text_mask(x, BEBAS, 44, 0.08).shape[1] for x in sub]
+    x = W / 2 - (sum(ws) + gap * (len(sub) - 1)) / 2
+    for i, (txt, w_) in enumerate(zip(sub, ws)):
+        a3, d3 = rise(t, t0 + 0.45 + i * 0.3, 0.4, 16)
+        col = RED if (sub_red_last and i == len(sub) - 1) else SILVER
+        draw_text(f, txt, BEBAS, 44, col, x=x, cy=334 + d3, alpha=a3 * a_all, tracking=0.08,
+                  glow=col if col is RED else None, glow_k=0.3)
+        x += w_ + gap
+
+
 def checkpoint_header(f, t, t0, n, time_txt, sub, sub_red_last=False, a_all=1.0):
+    if FULL:
+        return checkpoint_header_full(f, t, t0, n, time_txt, sub, sub_red_last, a_all)
     a, d = rise(t, t0, 0.4, 24)
     label(f, f'CHECKPOINT 0{n}', 258 + d, a * a_all, col=RED, size=46)
     draw_text(f, 'SCREEN RECORDED', INTER_SB, 20, SILVER, cx=W / 2, cy=298 + d, alpha=a * a_all * 0.7, tracking=0.2)
@@ -1001,6 +1039,18 @@ def checkpoint_header(f, t, t0, n, time_txt, sub, sub_red_last=False, a_all=1.0)
         col = RED if (sub_red_last and i == len(sub) - 1) else SILVER
         draw_text(f, s, BEBAS, 54, col, cx=W / 2, cy=515 + i * 56 + d3, alpha=a3 * a_all, tracking=0.08,
                   glow=col if col is RED else None, glow_k=0.3)
+
+
+def clock_tag(dst, M, alpha):
+    """Callout pointing at the phone's own status-bar clock."""
+    if M is None or alpha <= 0.01:
+        return
+    p = M @ np.array([CLK_X - 4, CLK_Y + CLK_H / 2, 1.0])
+    px, py = p[0] / p[2], p[1] / p[2]
+    L_ = 46 * alpha
+    cv2.line(dst, (int(px - 6), int(py)), (int(px - 6 - L_), int(py)), tuple(float(c) * alpha for c in RED), 2, cv2.LINE_AA)
+    draw_text(dst, 'PHONE CLOCK', BEBAS, 32, RED, cx=px - 62, cy=py - 1, anchor='r', alpha=alpha, tracking=0.1,
+              glow=RED, glow_k=0.3, glow_r=8)
 
 
 def phone_move(t, t_in, t_push0, t_push1, s0=0.5, s1=1.0, ay0=1390, ay1=1135, enter='rise'):
@@ -1022,16 +1072,30 @@ def phone_move(t, t_in, t_push0, t_push1, s0=0.5, s1=1.0, ay0=1390, ay1=1135, en
     return s, ay, rotz, roty, min(prog(t, t_in, t_in + 0.25), 1.0)
 
 
+FULL_TOP = 372
+FS0, FS1 = 0.548, 0.562
+
+
+def full_move(t, t_in, t0, t1, enter):
+    return phone_move(t, t_in, t0, t1, FS0, FS1, FULL_TOP + FS0 * ANCHOR[1], FULL_TOP + FS1 * ANCHOR[1], enter)
+
+
 def scene3(t):
     f = background(t, night=0.25, red=1.0, blue=0.7)
     out = prog(t, S4 - 0.4, S4)
     idx = min(192 + int((t - S3) * FPS), 285)
-    s, ay, rz, ry, pa = phone_move(t, PHONE_IN[1], S3 + 0.8, S4 - 0.5, 0.5, 1.0, 1390, 1135, 'rise')
+    if FULL:
+        s, ay, rz, ry, pa = full_move(t, PHONE_IN[1], S3 + 0.8, S4 - 0.5, 'rise')
+    else:
+        s, ay, rz, ry, pa = phone_move(t, PHONE_IN[1], S3 + 0.8, S4 - 0.5, 0.5, 1.0, 1390, 1135, 'rise')
     ay -= eio(out) * 1600
     hl = eo3(prog(t, S3 + 1.5, S3 + 1.9))
-    draw_phone(f, 1, idx, s, W / 2, ay, rz, ry, alpha=pa, hl=hl * (0.75 + 0.25 * math.sin(t * 6)), blur=eio(out) * 12)
-    top_shade(f, 0.97, 610, 790)
-    bottom_shade(f, 0.75)
+    hlc = eo3(prog(t, S3 + 0.9, S3 + 1.3)) * (1 - prog(t, S4 - 0.5, S4 - 0.3)) if FULL else 0.0
+    M = draw_phone(f, 1, idx, s, W / 2, ay, rz, ry, alpha=pa, hl=hl * (0.75 + 0.25 * math.sin(t * 6)), blur=eio(out) * 12, hlc=hlc)
+    clock_tag(f, M, hlc)
+    if not FULL:
+        top_shade(f, 0.97, 610, 790)
+        bottom_shade(f, 0.75)
     a_all = 1 - eo3(prog(t, S4 - 0.35, S4))
     checkpoint_header(f, t, S3 + 0.25, 1, '12:15 PM', ['THE SYSTEM IS RUNNING'], a_all=a_all)
     pa2, d2 = rise(t, COUNT1[0] - 0.4, 0.45, 60)
@@ -1057,14 +1121,20 @@ def scene4(t):
     clock_roll(f, t, ROLL2[0], ROLL2[1], CHECKPOINTS[0][1], CHECKPOINTS[1][1])
     idx = min(135 + max(int((t - PHONE_IN[2]) * FPS), 0), 219)
     if t >= PHONE_IN[2]:
-        s, ay, rz, ry, pa = phone_move(t, PHONE_IN[2], PHONE_IN[2] + 0.7, S5 - 0.5, 0.52, 1.02, 1380, 1135, 'rotate')
+        if FULL:
+            s, ay, rz, ry, pa = full_move(t, PHONE_IN[2], PHONE_IN[2] + 0.7, S5 - 0.5, 'rotate')
+        else:
+            s, ay, rz, ry, pa = phone_move(t, PHONE_IN[2], PHONE_IN[2] + 0.7, S5 - 0.5, 0.52, 1.02, 1380, 1135, 'rotate')
         out = prog(t, S5 - 0.4, S5)
         s *= lerp(1, 0.4, eio(out))
         pa *= 1 - eo3(out)
         hl = eo3(prog(t, 13.55, 13.9))
-        draw_phone(f, 2, idx, s, W / 2, ay, rz, ry, alpha=pa, hl=hl * (0.75 + 0.25 * math.sin(t * 6)), blur=eio(out) * 8)
-    top_shade(f, 0.97, 610, 790)
-    bottom_shade(f, 0.75)
+        hlc = eo3(prog(t, 13.45, 13.85)) * (1 - eo3(out)) if FULL else 0.0
+        M = draw_phone(f, 2, idx, s, W / 2, ay, rz, ry, alpha=pa, hl=hl * (0.75 + 0.25 * math.sin(t * 6)), blur=eio(out) * 8, hlc=hlc)
+        clock_tag(f, M, hlc * (1 - prog(t, S5 - 0.5, S5 - 0.3)))
+    if not FULL:
+        top_shade(f, 0.97, 610, 790)
+        bottom_shade(f, 0.75)
     a_all = 1 - eo3(prog(t, S5 - 0.35, S5))
     checkpoint_header(f, t, ROLL2[1] - 0.05, 2, '02:50 PM', ['THE MARKET MOVES.', 'THE SYSTEM EXECUTES.'], True, a_all)
     draw_counter_panel(f, t, 1.0)
@@ -1094,12 +1164,18 @@ def scene5(t):
     clock_roll(f, t, ROLL3[0], ROLL3[1], CHECKPOINTS[1][1], CHECKPOINTS[2][1])
     fade_out = prog(t, S6 - 0.9, S6)
     if t >= PHONE_IN[3]:
-        s, ay, rz, ry, pa = phone_move(t, PHONE_IN[3], PHONE_IN[3] + 0.6, S6 - 0.6, 0.55, 1.0, 1380, 1135, 'depth')
+        if FULL:
+            s, ay, rz, ry, pa = full_move(t, PHONE_IN[3], PHONE_IN[3] + 0.6, S6 - 0.6, 'depth')
+        else:
+            s, ay, rz, ry, pa = phone_move(t, PHONE_IN[3], PHONE_IN[3] + 0.6, S6 - 0.6, 0.55, 1.0, 1380, 1135, 'depth')
         pa *= 1 - eio(fade_out)
         hl = eo3(prog(t, 18.3, 18.7))
-        draw_phone(f, 3, 2, s, W / 2, ay, rz, ry, alpha=pa, hl=hl * (0.75 + 0.25 * math.sin(t * 6)), rim=1.3)
-    top_shade(f, 0.97, 610, 790)
-    bottom_shade(f, 0.75)
+        hlc = eo3(prog(t, 18.2, 18.6)) if FULL else 0.0
+        M = draw_phone(f, 3, 2, s, W / 2, ay, rz, ry, alpha=pa, hl=hl * (0.75 + 0.25 * math.sin(t * 6)), rim=1.3, hlc=hlc * pa)
+        clock_tag(f, M, hlc * pa)
+    if not FULL:
+        top_shade(f, 0.97, 610, 790)
+        bottom_shade(f, 0.75)
     a_all = 1 - eio(fade_out)
     checkpoint_header(f, t, ROLL3[1] - 0.05, 3, '07:37 PM', ['HOURS LATER.', 'STILL RUNNING.'], True, a_all)
     draw_counter_panel(f, t, a_all)
@@ -1149,45 +1225,58 @@ def scene7(t):
     lightning(f, t, DROP + 0.12, 83, (90, 200), (300, 1000), k=0.8, dur=0.3)
     idx = min(141 + int((t - REVEAL) * FPS), 237)
     pin = eo5(prog(t, REVEAL, REVEAL + 0.45))
-    s = lerp(1.35, 0.93, pin)
-    ay = 1050
+    if FULL:
+        s = lerp(0.75, 0.50, pin)
+        ay = 410 + s * ANCHOR[1]
+    else:
+        s = lerp(1.35, 0.93, pin)
+        ay = 1050
     hl = eo3(prog(t, 28.95, 29.3))
     sx, sy = shake(t, REVEAL, 14, 0.35)
     sx2, sy2 = shake(t, DROP, 16, 0.45)
     out = prog(t, S8 - 0.35, S8)
-    draw_phone(f, 4, idx, s * (1 + 0.04 * prog(t, DROP, S8)), W / 2 + sx + sx2, ay + sy + sy2, alpha=pin * (1 - out),
-               hl=hl * (0.8 + 0.2 * math.sin(t * 7)), rim=1.5, blur=(1 - pin) * 10)
-    top_shade(f, 0.95, 560, 860)
-    bottom_shade(f, 0.97, 1212, 1300)
+    hlc = eo3(prog(t, 28.6, 29.0)) * (1 - out) if FULL else 0.0
+    M = draw_phone(f, 4, idx, s * (1 + (0.0 if FULL else 0.04) * prog(t, DROP, S8)), W / 2 + sx + sx2, ay + sy + sy2,
+                   alpha=pin * (1 - out), hl=hl * (0.8 + 0.2 * math.sin(t * 7)), rim=1.5, blur=(1 - pin) * 10, hlc=hlc)
+    clock_tag(f, M, hlc)
+    if not FULL:
+        top_shade(f, 0.95, 560, 860)
+        bottom_shade(f, 0.97, 1212, 1300)
+    # layout of the texts
+    if FULL:
+        y_lab, size, y_num, usc_size, y_usd, usd_size = 150, 136, 248, 62, 338, 50
+        y_st, st_size, y_date, date_size = (1476, 1550), 64, 1618, 38
+    else:
+        y_lab, size, y_num, usc_size, y_usd, usd_size = 250, 172, 410, 76, 548, 60
+        y_st, st_size, y_date, date_size = (1395, 1480), 78, 1560, 42
     a_all = 1 - eo3(out)
     # hero counter
     a, d = rise(t, REVEAL + 0.15, 0.35, 20)
-    label(f, 'THE FINAL RESULT', 250 + d, a * a_all, col=RED, size=50, tracking=0.2)
+    label(f, 'THE FINAL RESULT', y_lab + d, a * a_all, col=RED, size=46 if FULL else 50, tracking=0.2)
     v = counter_value(t) if t < COUNT4[1] else VALS[3]
     pk = 1 - prog(t, DROP, DROP + 0.6) if t >= DROP else 0
     sc = 1 + 0.12 * eob(1 - pk) * pk + 0.0
-    size = 172
     final_s = num_fmt(VALS[3])
-    wfinal = number_width(final_s, ANTON, size) + 14 + font(ANTON, 76).getlength('USC')
+    wfinal = number_width(final_s, ANTON, size) + 14 + font(ANTON, usc_size).getlength('USC')
     right = W / 2 - wfinal / 2 + number_width(final_s, ANTON, size)
     a2 = prog(t, COUNT4[0] - 0.2, COUNT4[0])
-    draw_number(f, num_fmt(v), ANTON, size, 'metal', right, 410, alpha=a2 * a_all, glow=GREEN, glow_k=0.3 + 0.9 * pk,
+    draw_number(f, num_fmt(v), ANTON, size, 'metal', right, y_num, alpha=a2 * a_all, glow=GREEN, glow_k=0.3 + 0.9 * pk,
                 scale=1 + 0.05 * pk)
-    draw_text(f, 'USC', ANTON, 76, RED, x=right + 14, cy=436, alpha=a2 * a_all, glow=RED, glow_k=0.3)
+    draw_text(f, 'USC', ANTON, usc_size, RED, x=right + 14, cy=y_num + size * 0.15, alpha=a2 * a_all, glow=RED, glow_k=0.3)
     a3, d3 = rise(t, DROP + 0.1, 0.45, 18)
     rest = 'USD 42.04 IN CLOSED PROFIT'
-    wr = text_mask(rest, BEBAS, 60, 0.08).shape[1]
-    wa = text_mask('≈', INTER_SB, 52).shape[1]
+    wr = text_mask(rest, BEBAS, usd_size, 0.08).shape[1]
+    wa = text_mask('≈', INTER_SB, int(usd_size * 0.87)).shape[1]
     x0 = W / 2 - (wa + 12 + wr) / 2
-    draw_text(f, '≈', INTER_SB, 52, SILVER, x=x0, cy=546 + d3, alpha=a3 * a_all)
-    draw_text(f, rest, BEBAS, 60, SILVER, x=x0 + wa + 12, cy=548 + d3, alpha=a3 * a_all, tracking=0.08)
+    draw_text(f, '≈', INTER_SB, int(usd_size * 0.87), SILVER, x=x0, cy=y_usd - 2 + d3, alpha=a3 * a_all)
+    draw_text(f, rest, BEBAS, usd_size, SILVER, x=x0 + wa + 12, cy=y_usd + d3, alpha=a3 * a_all, tracking=0.08)
     # closing statements
-    for i, (txt, col, y) in enumerate((('ONE EA. ONE TRADING DAY.', 'metal', 1395), ('LOSSES INCLUDED.', RED, 1480))):
+    for i, (txt, col, y) in enumerate((('ONE EA. ONE TRADING DAY.', 'metal', y_st[0]), ('LOSSES INCLUDED.', RED, y_st[1]))):
         a4, sc4, bl4 = slam(t, 30.6 + i * 0.45)
-        draw_text(f, txt, ANTON, 78, col, cx=W / 2, cy=y, alpha=a4 * a_all, scale=sc4, blur=bl4,
+        draw_text(f, txt, ANTON, st_size, col, cx=W / 2, cy=y, alpha=a4 * a_all, scale=sc4, blur=bl4,
                   glow=RED if col is RED else SILVER, glow_k=0.3 if col is RED else 0.12, maxw=960)
     a5, d5 = rise(t, 31.55, 0.4, 14)
-    label(f, '03 DECEMBER 2026', 1560 + d5, a5 * a_all, col=SILVER, size=42, tracking=0.22)
+    label(f, '03 DECEMBER 2026', y_date + d5, a5 * a_all, col=SILVER, size=date_size, tracking=0.22)
     flash(f, t, REVEAL, 0.5, 0.25)
     flash(f, t, DROP, 0.35, 0.25, (1.0, 0.9, 0.9))
     micro(f, a_all * prog(t, 29.8, 30.3), 'Original MT5 screen recording, 02:43 AM 4 Dec · Closed profit for trades dated 3 Dec 2026')
